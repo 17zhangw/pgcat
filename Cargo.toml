@@ -31,7 +31,7 @@ tokio-rustls = "0.24"
 rustls-pemfile = "1"
 http-body-util = "0.1.2"
 hyper = { version = "1.4.1", features = ["full"] }
-hyper-util = { version = "0.1.7", features = ["tokio"] }
+hyper-util = { version = "0.1.10", features = ["tokio"] }
 phf = { version = "0.11.1", features = ["macros"] }
 exitcode = "1.1.2"
 futures = "0.3"
