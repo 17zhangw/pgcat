@@ -181,6 +181,11 @@ impl ServerStats {
         self.address.stats.query_count_add();
         self.address.stats.query_time_add(milliseconds);
         self.query_count.fetch_add(1, Ordering::Relaxed);
+
+        // Record query latency if enabled
+        if let Some(logger) = crate::query_latency::QUERY_LATENCY_LOGGER.get() {
+            logger.record(&self.address.pool_name, &self.address.username, milliseconds as u32);
+        }
     }
 
     /// Report a transaction executed by a client a server

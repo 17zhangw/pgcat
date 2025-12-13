@@ -12,6 +12,7 @@ pub mod mirrors;
 pub mod plugins;
 pub mod pool;
 pub mod prometheus;
+pub mod query_latency;
 pub mod query_router;
 pub mod scram;
 pub mod server;

@@ -285,6 +285,9 @@ pub struct Server {
     /// Is the server inside a transaction or idle.
     in_transaction: bool,
 
+    /// Transaction start time for timing tracking
+    transaction_start_time: Option<SystemTime>,
+
     /// Is there more data for the client to read.
     data_available: bool,
 
@@ -804,6 +807,7 @@ impl Server {
                         process_id,
                         secret_key,
                         in_transaction: false,
+                        transaction_start_time: None,
                         in_copy_mode: false,
                         data_available: false,
                         bad: false,
@@ -935,16 +939,50 @@ impl Server {
                     match transaction_state {
                         // In transaction.
                         'T' => {
+                            // Start timing if not already started
+                            if self.transaction_start_time.is_none() {
+                                self.transaction_start_time = Some(SystemTime::now());
+                            }
                             self.in_transaction = true;
                         }
 
                         // Idle, transaction over.
                         'I' => {
+                            // Calculate and log transaction time if we have a start time
+                            if let Some(start_time) = self.transaction_start_time.take() {
+                                if let Ok(duration) = SystemTime::now().duration_since(start_time) {
+                                    let transaction_time_ms = duration.as_millis() as u32;
+
+                                    // Log to CSV
+                                    if let Some(logger) = crate::query_latency::QUERY_LATENCY_LOGGER.get() {
+                                        logger.record_transaction(
+                                            &self.address.pool_name,
+                                            &self.address.username,
+                                            transaction_time_ms,
+                                        );
+                                    }
+                                }
+                            }
                             self.in_transaction = false;
                         }
 
                         // Some error occurred, the transaction was rolled back.
                         'E' => {
+                            // Also log transaction time on rollback
+                            if let Some(start_time) = self.transaction_start_time.take() {
+                                if let Ok(duration) = SystemTime::now().duration_since(start_time) {
+                                    let transaction_time_ms = duration.as_millis() as u32;
+
+                                    // Log to CSV
+                                    if let Some(logger) = crate::query_latency::QUERY_LATENCY_LOGGER.get() {
+                                        logger.record_transaction(
+                                            &self.address.pool_name,
+                                            &self.address.username,
+                                            transaction_time_ms,
+                                        );
+                                    }
+                                }
+                            }
                             self.in_transaction = true;
                         }
 

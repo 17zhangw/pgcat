@@ -56,6 +56,7 @@ tracing-subscriber = { version = "0.3.17", features = [
 ] }
 lru = "0.12.0"
 mini-moka = "0.10.3"
+crossbeam-queue = "0.3"
 
 [target.'cfg(not(target_env = "msvc"))'.dependencies]
 jemallocator = "0.5.0"

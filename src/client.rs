@@ -14,6 +14,7 @@ use tokio::sync::mpsc::Sender;
 
 use crate::admin::{generate_server_parameters_for_admin, handle_admin};
 use crate::auth_passthrough::refetch_auth_hash;
+use crate::config::Role;
 use crate::config::{
     get_config, get_idle_client_in_transaction_timeout, Address, AuthType, PoolMode,
 };
@@ -976,6 +977,7 @@ where
                                     "Query parsing error: {} (client: {})",
                                     error, client_identifier
                                 );
+                                query_router.set_active_role(Some(Role::Primary));
                             }
                         }
                     }
@@ -1004,6 +1006,7 @@ where
                                     "Query parsing error: {} (client: {})",
                                     error, client_identifier
                                 );
+                                query_router.set_active_role(Some(Role::Primary));
                             }
                         };
                     }
@@ -1069,6 +1072,7 @@ where
             }
 
             // Grab a server from the pool.
+            let pre_acquire_time = Instant::now();
             let connection = match pool
                 .get(query_router.shard(), query_router.role(), &self.stats)
                 .await
@@ -1291,6 +1295,13 @@ where
                             if self.transaction_mode && !server.in_copy_mode() {
                                 self.stats.idle();
 
+                                if let Some(logger) = crate::query_latency::QUERY_LATENCY_LOGGER.get() {
+                                    logger.record_client_transaction(
+                                        &self.pool_name,
+                                        &self.username,
+                                        Instant::now().duration_since(pre_acquire_time).as_millis() as u32,
+                                    );
+                                }
                                 break;
                             }
                         }
@@ -1545,6 +1556,13 @@ where
                             // Release server back to the pool if we are in transaction mode.
                             // If we are in session mode, we keep the server until the client disconnects.
                             if self.transaction_mode && !server.in_copy_mode() {
+                                if let Some(logger) = crate::query_latency::QUERY_LATENCY_LOGGER.get() {
+                                    logger.record_client_transaction(
+                                        &self.pool_name,
+                                        &self.username,
+                                        Instant::now().duration_since(pre_acquire_time).as_millis() as u32,
+                                    );
+                                }
                                 break;
                             }
                         }
@@ -1983,6 +2001,7 @@ where
         client_stats: &ClientStats,
     ) -> Result<(), Error> {
         debug!("Sending {} to server", code);
+        let pre_state = server.in_transaction();
 
         let message = match message {
             Some(message) => message,
@@ -2011,6 +2030,18 @@ where
 
             if !server.is_data_available() {
                 break;
+            }
+        }
+
+        let post_state = server.in_transaction();
+        if pre_state == post_state && !pre_state && code == 'Q' {
+            // We don't want the "COMMIT" statement or maybe "BEGIN"?
+            if let Some(logger) = crate::query_latency::QUERY_LATENCY_LOGGER.get() {
+                logger.record_dual(
+                    &self.pool_name,
+                    &self.username,
+                    Instant::now().duration_since(query_start).as_millis() as u32,
+                );
             }
         }
 

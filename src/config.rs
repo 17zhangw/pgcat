@@ -352,6 +352,31 @@ pub struct General {
     pub auth_query: Option<String>,
     pub auth_query_user: Option<String>,
     pub auth_query_password: Option<String>,
+
+    // Query latency logging
+    #[serde(default)] // false
+    pub query_latency_logging: bool,
+
+    #[serde(default = "General::default_query_latency_log_dual")]
+    pub query_latency_log_dual: bool,
+
+    #[serde(default = "General::default_query_latency_log_queries")]
+    pub query_latency_log_queries: bool,
+
+    #[serde(default = "General::default_query_latency_log_transactions")]
+    pub query_latency_log_transactions: bool,
+
+    #[serde(default = "General::default_query_latency_buffer_size")]
+    pub query_latency_buffer_size: usize,
+
+    #[serde(default = "General::default_query_latency_flush_interval_secs")]
+    pub query_latency_flush_interval_secs: u64,
+
+    #[serde(default = "General::default_query_latency_csv_path")]
+    pub query_latency_csv_path: String,
+
+    #[serde(default = "General::default_query_latency_client_csv_path")]
+    pub query_latency_client_csv_path: String,
 }
 
 impl General {
@@ -437,6 +462,34 @@ impl General {
     pub fn default_server_round_robin() -> bool {
         true
     }
+
+    pub fn default_query_latency_log_dual() -> bool {
+        false
+    }
+
+    pub fn default_query_latency_log_queries() -> bool {
+        false
+    }
+
+    pub fn default_query_latency_log_transactions() -> bool {
+        false
+    }
+
+    pub fn default_query_latency_buffer_size() -> usize {
+        100000 // 100K entries ~= 1.6MB
+    }
+
+    pub fn default_query_latency_flush_interval_secs() -> u64 {
+        5 // 5 seconds
+    }
+
+    pub fn default_query_latency_csv_path() -> String {
+        "/var/log/pgcat/query_latencies.csv".to_string()
+    }
+
+    pub fn default_query_latency_client_csv_path() -> String {
+        "/var/log/pgcat/query_client_latencies.csv".to_string()
+    }
 }
 
 impl Default for General {
@@ -476,6 +529,14 @@ impl Default for General {
             auth_query: None,
             auth_query_user: None,
             auth_query_password: None,
+            query_latency_logging: false,
+            query_latency_log_queries: Self::default_query_latency_log_queries(),
+            query_latency_log_dual: Self::default_query_latency_log_dual(),
+            query_latency_log_transactions: Self::default_query_latency_log_transactions(),
+            query_latency_buffer_size: Self::default_query_latency_buffer_size(),
+            query_latency_flush_interval_secs: Self::default_query_latency_flush_interval_secs(),
+            query_latency_csv_path: Self::default_query_latency_csv_path(),
+            query_latency_client_csv_path: Self::default_query_latency_client_csv_path(),
         }
     }
 }

@@ -159,6 +159,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         };
 
+        // Initialize query latency logger if enabled
+        if config.general.query_latency_logging {
+            let latency_config = pgcat::query_latency::LatencyLoggerConfig {
+                enabled: config.general.query_latency_logging,
+                log_dual: config.general.query_latency_log_dual,
+                log_queries: config.general.query_latency_log_queries,
+                log_transactions: config.general.query_latency_log_transactions,
+                buffer_size: config.general.query_latency_buffer_size,
+                flush_interval_secs: config.general.query_latency_flush_interval_secs,
+                csv_path: config.general.query_latency_csv_path.clone(),
+                csv_path_client: config.general.query_latency_client_csv_path.clone(),
+            };
+
+            match pgcat::query_latency::init_logger(latency_config) {
+                Ok(_) => info!("Query latency logging initialized"),
+                Err(err) => error!("Failed to initialize query latency logger: {:?}", err),
+            }
+        }
+
         tokio::task::spawn(async move {
             let mut stats_collector = Collector::default();
             stats_collector.collect().await;

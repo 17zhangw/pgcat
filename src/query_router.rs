@@ -1225,6 +1225,10 @@ impl QueryRouter {
         self.active_role = self.pool_settings.default_role;
     }
 
+    pub fn set_active_role(&mut self, role: Option<Role>) {
+        self.active_role = role;
+    }
+
     /// Get the current desired server role we should be talking to.
     pub fn role(&self) -> Option<Role> {
         self.active_role
